@@ -17,9 +17,11 @@ class DurationModel:
 
         model_uri = f"models:/{cfg.model_name}@{cfg.model_alias}"
         self.model = mlflow.sklearn.load_model(model_uri)
-        self.version = MlflowClient().get_model_version_by_alias(
-            cfg.model_name, cfg.model_alias
-        ).version
+        self.version = str(
+            MlflowClient()
+            .get_model_version_by_alias(cfg.model_name, cfg.model_alias)
+            .version
+        )
 
     @staticmethod
     def prepare_features(trip: TripRequest) -> dict:
