@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
+from time import perf_counter
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from app.metrics import PREDICTED_DURATION, PREDICTION_LATENCY, PREDICTION_REQUESTS
 from app.model import DurationModel
 from app.schemas import PredictionResponse, TripRequest
 
@@ -27,6 +30,20 @@ def health() -> dict:
 @app.post("/predict", response_model=PredictionResponse)
 def predict(trip: TripRequest) -> PredictionResponse:
     model = models["duration"]
-    return PredictionResponse(
-        duration=model.predict(trip), model_version=model.version
-    )
+    start_time = perf_counter()
+    try:
+        duration = model.predict(trip)
+    except Exception:
+        PREDICTION_REQUESTS.labels(status="error").inc()
+        raise
+    PREDICTION_LATENCY.observe(perf_counter() - start_time)
+    PREDICTION_REQUESTS.labels(status="success").inc()
+    PREDICTED_DURATION.observe(duration)
+
+    return PredictionResponse(duration=duration, model_version=model.version)
+
+
+@app.get("/metrics")
+def metrics() -> Response:
+    """Expose metrics in the Prometheus text format."""
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
