@@ -166,6 +166,73 @@ Then open [01-train-ml-model.ipynb](01-train-ml-model.ipynb) and select the Pyth
 
 Run the notebook from the project root. Python commands use `uv run`, so the environment is selected automatically; no manual activation is needed.
 
+## Taxi Project: My Implementation
+
+The notebook is refactored into a reproducible workflow. All settings (month, features, split, MLflow names, paths) live in [`params.yaml`](params.yaml) and are read through [`src/config.py`](src/config.py).
+
+### Structure
+
+| Path | Purpose |
+|---|---|
+| [`src/extract.py`](src/extract.py) | Download the raw trip data to `data/raw/` (cached) |
+| [`src/preprocess.py`](src/preprocess.py) | Cleaning rules: duration, outliers, location IDs as categories |
+| [`src/load.py`](src/load.py) | Save the cleaned data to `data/processed/` |
+| [`src/train.py`](src/train.py) | Train, log params/metrics/dataset to MLflow, register the model with the `production` alias |
+| [`dvc.yaml`](dvc.yaml) | Pipeline: `extract → load → train` |
+| [`.github/workflows/train.yaml`](.github/workflows/train.yaml) | Runs the pipeline in CI on every relevant change |
+| [`src/app/`](src/app/) | FastAPI service: `/health`, `/predict`, `/metrics` |
+| [`docker-compose.yaml`](docker-compose.yaml) | API + Prometheus + Grafana |
+| [`monitoring/`](monitoring/) | Prometheus config and the provisioned Grafana dashboard |
+| [`src/send_requests.py`](src/send_requests.py) | Replays real trips against the API |
+| [`src/report.py`](src/report.py) | Evidently drift report: logged requests vs. training data |
+
+### Run It
+
+All commands run from the project root.
+
+```bash
+# 1. Train: download data, clean it, train and register the model
+uv run dvc repro
+
+# 2. Start the API, Prometheus and Grafana
+docker compose up -d --build
+
+# 3. Send traffic (add --distance-factor 2 to simulate drift)
+uv run python src/send_requests.py --month 1 --n 1000
+
+# 4. Create the drift report
+uv run python src/report.py
+open monitoring/reports/drift_report.html
+```
+
+| Service | URL |
+|---|---|
+| API docs | <http://127.0.0.1:8000/docs> |
+| Prometheus | <http://127.0.0.1:9090> |
+| Grafana dashboard "Taxi API" | <http://127.0.0.1:3000> (`admin` / `admin`) |
+| MLflow UI | `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5001` |
+
+Example request:
+
+```bash
+curl -X POST http://127.0.0.1:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{"PULocationID": 74, "DOLocationID": 168, "trip_distance": 2.5}'
+# {"request_id": "...", "duration": 13.86, "model_version": "4"}
+```
+
+### Results
+
+- **Baseline reproduced:** refactored training gives RMSE **5.069** minutes, identical to the notebook.
+- **CI:** the `Train model` workflow runs the full DVC pipeline on GitHub Actions.
+- **Drift detection:** with normal January traffic, `trip_distance` (0.035) and `prediction` (0.040) show no drift. With distances doubled, both are clearly flagged (1.015 and 0.925; threshold 0.1).
+
+### Known Limits
+
+- The model uses `trip_distance`, which is only known after the trip. It is a historical replay model, not a pickup-time predictor.
+- The API container mounts `mlflow.db` and `mlruns/` from the host, because MLflow stored absolute model paths. A shared MLflow server or object storage would remove this.
+- Location-ID drift scores stay slightly above 0.1 even for normal traffic: about 250 zones need more requests for a stable comparison.
+
 ## References & Further Reading
 
 - [DVC Pipelines](https://dvc.org/doc/user-guide/pipelines): Version training inputs and reproduce dependent stages.
