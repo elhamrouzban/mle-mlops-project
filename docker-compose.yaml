@@ -11,3 +11,18 @@ services:
       # so mlruns/ is mounted at the same path inside the container.
       - ./mlflow.db:/app/mlflow.db
       - ./mlruns:${PWD}/mlruns
+
+  prometheus:
+    image: prom/prometheus:v3.15.0
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yaml"
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - prometheus-data:/prometheus
+
+volumes:
+  prometheus-data:
