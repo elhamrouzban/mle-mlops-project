@@ -1,14 +1,17 @@
 from contextlib import asynccontextmanager
 from time import perf_counter
+from uuid import uuid4
 
 from fastapi import FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from app.metrics import PREDICTED_DURATION, PREDICTION_LATENCY, PREDICTION_REQUESTS
 from app.model import DurationModel
+from app.request_logger import RequestLogger
 from app.schemas import PredictionResponse, TripRequest
 
 models: dict[str, DurationModel] = {}
+request_logger = RequestLogger()
 
 
 @asynccontextmanager
@@ -40,7 +43,13 @@ def predict(trip: TripRequest) -> PredictionResponse:
     PREDICTION_REQUESTS.labels(status="success").inc()
     PREDICTED_DURATION.observe(duration)
 
-    return PredictionResponse(duration=duration, model_version=model.version)
+    request_id = str(uuid4())
+    request_logger.log(
+        request_id, trip.model_dump(), duration, model.version
+    )
+    return PredictionResponse(
+        request_id=request_id, duration=duration, model_version=model.version
+    )
 
 
 @app.get("/metrics")
