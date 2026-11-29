@@ -19,3 +19,7 @@ mlflow:
   experiment_name: green-taxi-monitoring
   model_name: green-taxi-ride-duration
   model_alias: production
+
+monitoring:
+  requests_path: monitoring/data/requests.csv
+  reports_dir: monitoring/reports

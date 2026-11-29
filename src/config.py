@@ -21,6 +21,8 @@ class Config:
     experiment_name: str
     model_name: str
     model_alias: str
+    requests_path: Path
+    reports_dir: Path
 
     @property
     def file_name(self) -> str:
@@ -58,6 +60,8 @@ def load_config(path: Path = PARAMS_PATH) -> Config:
         experiment_name=params["mlflow"]["experiment_name"],
         model_name=params["mlflow"]["model_name"],
         model_alias=params["mlflow"]["model_alias"],
+        requests_path=ROOT / params["monitoring"]["requests_path"],
+        reports_dir=ROOT / params["monitoring"]["reports_dir"],
     )
 
 

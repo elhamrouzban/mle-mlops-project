@@ -11,6 +11,8 @@ services:
       # so mlruns/ is mounted at the same path inside the container.
       - ./mlflow.db:/app/mlflow.db
       - ./mlruns:${PWD}/mlruns
+      # Request log for Evidently, kept on the host.
+      - ./monitoring/data:/app/monitoring/data
 
   prometheus:
     image: prom/prometheus:v3.15.0
