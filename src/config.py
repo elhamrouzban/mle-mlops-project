@@ -20,6 +20,7 @@ class Config:
     random_state: int
     experiment_name: str
     model_name: str
+    model_alias: str
 
     @property
     def file_name(self) -> str:
@@ -56,6 +57,7 @@ def load_config(path: Path = PARAMS_PATH) -> Config:
         random_state=params["train"]["random_state"],
         experiment_name=params["mlflow"]["experiment_name"],
         model_name=params["mlflow"]["model_name"],
+        model_alias=params["mlflow"]["model_alias"],
     )
 
 

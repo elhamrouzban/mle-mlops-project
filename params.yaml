@@ -18,3 +18,4 @@ train:
 mlflow:
   experiment_name: green-taxi-monitoring
   model_name: green-taxi-ride-duration
+  model_alias: production
