@@ -1,0 +1,13 @@
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      MLFLOW_TRACKING_URI: sqlite:////app/mlflow.db
+    volumes:
+      # The model registry (mlflow.db) and the model files (mlruns/).
+      # MLflow saved the model paths as absolute host paths,
+      # so mlruns/ is mounted at the same path inside the container.
+      - ./mlflow.db:/app/mlflow.db
+      - ./mlruns:${PWD}/mlruns
