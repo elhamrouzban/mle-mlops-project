@@ -172,3 +172,6 @@ cython_debug/
 # Evidently request log and reports
 /monitoring/data/
 /monitoring/reports/
+
+# Personal presentation files (kept local, not in git)
+/presentation/
